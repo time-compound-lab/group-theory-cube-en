@@ -1,0 +1,192 @@
+import Mathlib
+
+-- Group Theory: Turn It, Undo It, Count It
+-- Everything through the end of Chapter 5
+open Equiv
+
+theorem eq_inv_of_mul {G : Type*} [Group G] (a x : G)
+    (h : a * x = 1) : x = a⁻¹ := by
+  calc x = 1 * x := (one_mul x).symm
+    _ = (a⁻¹ * a) * x := by rw [inv_mul_cancel]
+    _ = a⁻¹ * (a * x) := mul_assoc _ _ _
+    _ = a⁻¹ * 1 := by rw [h]
+    _ = a⁻¹ := mul_one _
+
+-- continued: paste below eq_inv_of_mul
+theorem socks_shoes {G : Type*} [Group G] (a b : G) :
+    b⁻¹ * a⁻¹ = (a * b)⁻¹ := by
+  apply eq_inv_of_mul -- ①
+  rw [mul_assoc, ← mul_assoc b, mul_inv_cancel] -- ②
+  rw [one_mul, mul_inv_cancel]
+
+-- continued: paste below socks_shoes
+@[ext] structure Cube where
+  cp : Perm (Fin 8)
+  co : Fin 8 → ZMod 3
+  ep : Perm (Fin 12)
+  eo : Fin 12 → ZMod 2
+
+-- continued: paste below Cube
+@[simps] instance : Mul Cube := ⟨fun s m =>
+  { cp := s.cp * m.cp
+    co := fun i => s.co (m.cp i) + m.co i
+    ep := s.ep * m.ep
+    eo := fun i => s.eo (m.ep i) + m.eo i }⟩
+
+@[simps] instance : One Cube := ⟨⟨1, 0, 1, 0⟩⟩
+
+@[simps] instance : Inv Cube := ⟨fun s =>
+  { cp := s.cp⁻¹
+    co := fun i => -s.co (s.cp⁻¹ i)
+    ep := s.ep⁻¹
+    eo := fun i => -s.eo (s.ep⁻¹ i) }⟩
+
+-- continued: paste below the Inv Cube instance
+instance : Group Cube where
+  mul_assoc a b c := by ext <;> simp [add_assoc]
+  one_mul a := by ext <;> simp
+  mul_one a := by ext <;> simp
+  inv_mul_cancel a := by
+    ext <;> simp [CharTwo.add_self_eq_zero]
+
+-- continued: paste below the Group Cube instance
+def faceU : Cube :=
+  ⟨c[0, 3, 2, 1], 0, c[0, 3, 2, 1], 0⟩
+def faceD : Cube :=
+  ⟨c[4, 5, 6, 7], 0, c[8, 9, 10, 11], 0⟩
+def faceL : Cube := ⟨c[1, 2, 6, 5],
+  ![0, 1, 2, 0, 0, 2, 1, 0], c[1, 6, 9, 5], 0⟩
+def faceR : Cube := ⟨c[0, 4, 7, 3],
+  ![2, 0, 0, 1, 1, 0, 0, 2], c[3, 4, 11, 7], 0⟩
+def faceF : Cube := ⟨c[0, 1, 5, 4],
+  ![1, 2, 0, 0, 2, 1, 0, 0], c[0, 5, 8, 4],
+  ![1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0]⟩
+def faceB : Cube := ⟨c[2, 3, 7, 6],
+  ![0, 0, 1, 2, 0, 0, 2, 1], c[2, 7, 10, 6],
+  ![0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0]⟩
+
+-- continued: paste below faceB
+inductive Move
+  | U | U2 | U' | D | D2 | D' | L | L2 | L'
+  | R | R2 | R' | F | F2 | F' | B | B2 | B'
+open Move
+
+def turn : Move → Cube
+  | U => faceU | U2 => faceU ^ 2 | U' => faceU⁻¹
+  | D => faceD | D2 => faceD ^ 2 | D' => faceD⁻¹
+  | L => faceL | L2 => faceL ^ 2 | L' => faceL⁻¹
+  | R => faceR | R2 => faceR ^ 2 | R' => faceR⁻¹
+  | F => faceF | F2 => faceF ^ 2 | F' => faceF⁻¹
+  | B => faceB | B2 => faceB ^ 2 | B' => faceB⁻¹
+
+def run (w : List Move) : Cube := (w.map turn).prod
+
+-- continued: paste below run
+instance : DecidableEq Cube := fun a b =>
+  decidable_of_iff (a.cp = b.cp ∧ a.co = b.co ∧
+    a.ep = b.ep ∧ a.eo = b.eo) Cube.ext_iff.symm
+
+theorem ru_ne_ur : run [R, U] ≠ run [U, R] := by
+  decide +kernel
+
+theorem undo_ruf :
+    run [F', U', R'] = (run [R, U, F])⁻¹ := by
+  decide +kernel
+
+-- continued: paste below undo_ruf
+theorem ru_105 : run [R, U] ^ 105 = 1 := by
+  decide +kernel
+
+theorem ru_not :
+    run [R, U] ^ 35 ≠ 1 ∧ run [R, U] ^ 21 ≠ 1 ∧
+    run [R, U] ^ 15 ≠ 1 := by
+  decide +kernel
+
+-- continued: paste below ru_not
+theorem order_ru : orderOf (run [R, U]) = 105 := by
+  have hd : orderOf (run [R, U]) ∣ 105 :=
+    orderOf_dvd_of_pow_eq_one ru_105
+  have h35 : ¬ orderOf (run [R, U]) ∣ 35 := fun h =>
+    ru_not.1 (orderOf_dvd_iff_pow_eq_one.1 h)
+  have h21 : ¬ orderOf (run [R, U]) ∣ 21 := fun h =>
+    ru_not.2.1 (orderOf_dvd_iff_pow_eq_one.1 h)
+  have h15 : ¬ orderOf (run [R, U]) ∣ 15 := fun h =>
+    ru_not.2.2 (orderOf_dvd_iff_pow_eq_one.1 h)
+  generalize orderOf (run [R, U]) = d at * -- ①
+  have hm : d ∈ Nat.divisors 105 := by simp [hd]
+  have hall : ∀ e ∈ Nat.divisors 105, ¬ e ∣ 35 →
+      ¬ e ∣ 21 → ¬ e ∣ 15 → e = 105 := by decide
+  exact hall d hm h35 h21 h15
+
+-- continued: paste below order_ru
+def H : Subgroup Cube :=
+  Subgroup.closure
+    {faceU, faceD, faceL, faceR, faceF, faceB}
+
+-- continued: paste below H
+theorem run_append (v w : List Move) :
+    run (v ++ w) = run v * run w := by
+  simp [run]
+
+def back : Move → Move
+  | U => U' | U2 => U2 | U' => U
+  | D => D' | D2 => D2 | D' => D
+  | L => L' | L2 => L2 | L' => L
+  | R => R' | R2 => R2 | R' => R
+  | F => F' | F2 => F2 | F' => F
+  | B => B' | B2 => B2 | B' => B
+
+theorem turn_back (m : Move) :
+    turn (back m) = (turn m)⁻¹ := by
+  cases m <;> decide +kernel
+
+-- continued: paste below turn_back
+def undo (w : List Move) : List Move :=
+  (w.map back).reverse
+
+theorem run_undo (w : List Move) :
+    run (undo w) = (run w)⁻¹ := by
+  simp [run, undo, List.prod_inv_reverse,
+    List.map_reverse, Function.comp_def, turn_back]
+
+-- continued: paste below run_undo
+theorem turn_mem (m : Move) : turn m ∈ H := by
+  have h : ∀ s ∈ ({faceU, faceD, faceL, faceR,
+      faceF, faceB} : Set Cube), s ∈ H :=
+    fun s hs => Subgroup.subset_closure hs
+  cases m <;> first
+    | exact pow_mem (h _ (by simp)) 2
+    | exact inv_mem (h _ (by simp))
+    | exact h _ (by simp [turn])
+
+theorem run_mem (w : List Move) : run w ∈ H := by
+  apply list_prod_mem
+  intro s hs
+  obtain ⟨m, _, rfl⟩ := List.mem_map.1 hs
+  exact turn_mem m
+
+-- continued: paste below run_mem
+theorem mem_H_iff (s : Cube) :
+    s ∈ H ↔ ∃ w, run w = s := by
+  constructor
+  · intro h
+    induction h using Subgroup.closure_induction with
+    | mem x hx =>
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl
+      · exact ⟨[U], by simp [run, turn]⟩
+      · exact ⟨[D], by simp [run, turn]⟩
+      · exact ⟨[L], by simp [run, turn]⟩
+      · exact ⟨[R], by simp [run, turn]⟩
+      · exact ⟨[F], by simp [run, turn]⟩
+      · exact ⟨[B], by simp [run, turn]⟩
+    | one => exact ⟨[], rfl⟩
+    | mul x y _ _ hx hy =>
+      obtain ⟨v, rfl⟩ := hx
+      obtain ⟨w, rfl⟩ := hy
+      exact ⟨v ++ w, run_append v w⟩
+    | inv x _ hx =>
+      obtain ⟨w, rfl⟩ := hx
+      exact ⟨undo w, run_undo w⟩
+  · rintro ⟨w, rfl⟩
+    exact run_mem w
+

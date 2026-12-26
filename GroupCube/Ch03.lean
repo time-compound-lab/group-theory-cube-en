@@ -1,0 +1,94 @@
+import Mathlib
+
+-- Group Theory: Turn It, Undo It, Count It
+-- Chapter 3
+open Equiv
+
+theorem eq_inv_of_mul {G : Type*} [Group G] (a x : G)
+    (h : a * x = 1) : x = a⁻¹ := by
+  calc x = 1 * x := (one_mul x).symm
+    _ = (a⁻¹ * a) * x := by rw [inv_mul_cancel]
+    _ = a⁻¹ * (a * x) := mul_assoc _ _ _
+    _ = a⁻¹ * 1 := by rw [h]
+    _ = a⁻¹ := mul_one _
+
+-- continued: paste below eq_inv_of_mul
+theorem socks_shoes {G : Type*} [Group G] (a b : G) :
+    b⁻¹ * a⁻¹ = (a * b)⁻¹ := by
+  apply eq_inv_of_mul -- ①
+  rw [mul_assoc, ← mul_assoc b, mul_inv_cancel] -- ②
+  rw [one_mul, mul_inv_cancel]
+
+-- continued: paste below socks_shoes
+@[ext] structure Cube where
+  cp : Perm (Fin 8)
+  co : Fin 8 → ZMod 3
+  ep : Perm (Fin 12)
+  eo : Fin 12 → ZMod 2
+
+-- continued: paste below Cube
+@[simps] instance : Mul Cube := ⟨fun s m =>
+  { cp := s.cp * m.cp
+    co := fun i => s.co (m.cp i) + m.co i
+    ep := s.ep * m.ep
+    eo := fun i => s.eo (m.ep i) + m.eo i }⟩
+
+@[simps] instance : One Cube := ⟨⟨1, 0, 1, 0⟩⟩
+
+@[simps] instance : Inv Cube := ⟨fun s =>
+  { cp := s.cp⁻¹
+    co := fun i => -s.co (s.cp⁻¹ i)
+    ep := s.ep⁻¹
+    eo := fun i => -s.eo (s.ep⁻¹ i) }⟩
+
+-- continued: paste below the Inv Cube instance
+instance : Group Cube where
+  mul_assoc a b c := by ext <;> simp [add_assoc]
+  one_mul a := by ext <;> simp
+  mul_one a := by ext <;> simp
+  inv_mul_cancel a := by
+    ext <;> simp [CharTwo.add_self_eq_zero]
+
+-- continued: paste below the Group Cube instance
+def faceU : Cube :=
+  ⟨c[0, 3, 2, 1], 0, c[0, 3, 2, 1], 0⟩
+def faceD : Cube :=
+  ⟨c[4, 5, 6, 7], 0, c[8, 9, 10, 11], 0⟩
+def faceL : Cube := ⟨c[1, 2, 6, 5],
+  ![0, 1, 2, 0, 0, 2, 1, 0], c[1, 6, 9, 5], 0⟩
+def faceR : Cube := ⟨c[0, 4, 7, 3],
+  ![2, 0, 0, 1, 1, 0, 0, 2], c[3, 4, 11, 7], 0⟩
+def faceF : Cube := ⟨c[0, 1, 5, 4],
+  ![1, 2, 0, 0, 2, 1, 0, 0], c[0, 5, 8, 4],
+  ![1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0]⟩
+def faceB : Cube := ⟨c[2, 3, 7, 6],
+  ![0, 0, 1, 2, 0, 0, 2, 1], c[2, 7, 10, 6],
+  ![0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0]⟩
+
+-- continued: paste below faceB
+inductive Move
+  | U | U2 | U' | D | D2 | D' | L | L2 | L'
+  | R | R2 | R' | F | F2 | F' | B | B2 | B'
+open Move
+
+def turn : Move → Cube
+  | U => faceU | U2 => faceU ^ 2 | U' => faceU⁻¹
+  | D => faceD | D2 => faceD ^ 2 | D' => faceD⁻¹
+  | L => faceL | L2 => faceL ^ 2 | L' => faceL⁻¹
+  | R => faceR | R2 => faceR ^ 2 | R' => faceR⁻¹
+  | F => faceF | F2 => faceF ^ 2 | F' => faceF⁻¹
+  | B => faceB | B2 => faceB ^ 2 | B' => faceB⁻¹
+
+def run (w : List Move) : Cube := (w.map turn).prod
+
+-- continued: paste below run
+instance : DecidableEq Cube := fun a b =>
+  decidable_of_iff (a.cp = b.cp ∧ a.co = b.co ∧
+    a.ep = b.ep ∧ a.eo = b.eo) Cube.ext_iff.symm
+
+theorem ru_ne_ur : run [R, U] ≠ run [U, R] := by
+  decide +kernel
+
+theorem undo_ruf :
+    run [F', U', R'] = (run [R, U, F])⁻¹ := by
+  decide +kernel
